@@ -43,7 +43,7 @@ func (r *UserRepo) Create(ctx context.Context, user models.UserModel) (entity.Us
 		return entity.User{}, fmt.Errorf("UserRepo - Create - r.Builder: %w", err)
 	}
 
-	var id int64
+	var id string
 	err = r.Pool.QueryRow(ctx, sql, args...).Scan(&id)
 	if err != nil {
 		return entity.User{}, fmt.Errorf("UserRepo - Create - r.Pool.QueryRow: %w", err)
@@ -59,7 +59,7 @@ func (r *UserRepo) Create(ctx context.Context, user models.UserModel) (entity.Us
 }
 
 // GetByID -.
-func (r *UserRepo) GetByID(ctx context.Context, id int64) (entity.User, error) {
+func (r *UserRepo) GetByID(ctx context.Context, id string) (entity.User, error) {
 	sql, args, err := r.Builder.
 		Select("id, email, username, created_at, updated_at").
 		From("users").
@@ -118,7 +118,7 @@ func (r *UserRepo) Update(ctx context.Context, user models.UserModel) error {
 }
 
 // Delete -.
-func (r *UserRepo) Delete(ctx context.Context, id int64) error {
+func (r *UserRepo) Delete(ctx context.Context, id string) error {
 	sql, args, err := r.Builder.
 		Delete("users").
 		Where("id = ?", id).

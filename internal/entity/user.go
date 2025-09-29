@@ -4,7 +4,7 @@ import "time"
 
 // User represents user entity
 type User struct {
-	ID        int64     `json:"id"`
+	ID        string    `json:"id"`
 	Email     string    `json:"email"`
 	Username  string    `json:"username"`
 	Password  string    `json:"-"` // Password is not exposed in JSON
@@ -15,4 +15,4 @@ type User struct {
 // UserHistory represents user history entity
 type UserHistory struct {
 	Users []User `json:"users"`
-} 
+}

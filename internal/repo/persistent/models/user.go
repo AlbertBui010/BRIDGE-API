@@ -4,7 +4,7 @@ import "time"
 
 // UserModel represents user database model
 type UserModel struct {
-	ID        int64     `json:"id" gorm:"column:id;primaryKey;autoIncrement"`
+	ID        string    `json:"id" gorm:"column:id;primaryKey;autoIncrement"`
 	Email     string    `json:"email" gorm:"column:email;uniqueIndex;not null"`
 	Username  string    `json:"username" gorm:"column:username;uniqueIndex;not null"`
 	Password  string    `json:"-" gorm:"column:password;not null"`
@@ -15,4 +15,4 @@ type UserModel struct {
 // TableName specifies the table name for UserModel
 func (UserModel) TableName() string {
 	return "users"
-} 
+}

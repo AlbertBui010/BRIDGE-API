@@ -1,9 +1,10 @@
 package v1
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/OpenBankingVN/BRIDGE-API/internal/controller/http/v1/request"
@@ -71,22 +72,20 @@ func (r *V1) CreateUser(c *gin.Context) {
 // @Failure     500 {object} response.Error
 // @Router      /v1/user/{id} [get]
 func (r *V1) GetUser(c *gin.Context) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil {
-		r.l.Error(err, "http - v1 - getUser")
+	id := c.Param("id")
+	if id == "" {
 		errorResponse(c, http.StatusBadRequest, "invalid user id")
 		return
 	}
 
 	user, err := r.user.GetByID(c.Request.Context(), id)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			errorResponse(c, http.StatusNotFound, "user not found")
+			return
+		}
 		r.l.Error(err, "http - v1 - getUser")
 		errorResponse(c, http.StatusInternalServerError, "user service problems")
-		return
-	}
-
-	if user.ID == 0 {
-		errorResponse(c, http.StatusNotFound, "user not found")
 		return
 	}
 
@@ -151,10 +150,9 @@ func (r *V1) ListUsers(c *gin.Context) {
 // @Failure     500 {object} response.Error
 // @Router      /v1/user/{id} [put]
 func (r *V1) UpdateUser(c *gin.Context) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil {
-		r.l.Error(err, "http - v1 - updateUser")
-		errorResponse(c, http.StatusBadRequest, "invalid user id")
+	id := c.Param("id")
+	if id == "" {
+		errorResponse(c, http.StatusBadRequest, "user ID is required")
 		return
 	}
 
@@ -171,7 +169,7 @@ func (r *V1) UpdateUser(c *gin.Context) {
 		return
 	}
 
-	err = r.user.Update(
+	err := r.user.Update(
 		c.Request.Context(),
 		entity.User{
 			ID:       id,
@@ -204,14 +202,13 @@ func (r *V1) UpdateUser(c *gin.Context) {
 // @Failure     500 {object} response.Error
 // @Router      /v1/user/{id} [delete]
 func (r *V1) DeleteUser(c *gin.Context) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil {
-		r.l.Error(err, "http - v1 - deleteUser")
-		errorResponse(c, http.StatusBadRequest, "invalid user id")
+	id := c.Param("id")
+	if id == "" {
+		errorResponse(c, http.StatusBadRequest, "user ID is required")
 		return
 	}
 
-	err = r.user.Delete(c.Request.Context(), id)
+	err := r.user.Delete(c.Request.Context(), id)
 	if err != nil {
 		r.l.Error(err, "http - v1 - deleteUser")
 		errorResponse(c, http.StatusInternalServerError, "user service problems")
@@ -261,7 +258,7 @@ func (r *V1) LoginUser(c *gin.Context) {
 	c.JSON(http.StatusOK, response.LoginResponse{
 		Token: token,
 		User: struct {
-			ID       int64  `json:"id"`
+			ID       string `json:"id"`
 			Email    string `json:"email"`
 			Username string `json:"username"`
 		}{

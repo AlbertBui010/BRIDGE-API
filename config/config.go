@@ -26,6 +26,7 @@ type (
 		Metrics Metrics `mapstructure:"METRICS"`
 		Swagger Swagger `mapstructure:"SWAGGER"`
 		JWT     JWT     `mapstructure:"JWT"`
+		Bridge  Bridge  `mapstructure:"BRIDGE"`
 	}
 
 	// App -.
@@ -130,6 +131,39 @@ type (
 		Timeout time.Duration `mapstructure:"TIMEOUT"`
 		Enable  bool          `mapstructure:"ENABLE"`
 	}
+
+	// Bridge - Ethereum Bridge configuration
+	Bridge struct {
+		Enabled              bool          `mapstructure:"ENABLED"`
+		SepoliaRPC           string        `mapstructure:"SEPOLIA_RPC"`
+		BridgePrivateKey     string        `mapstructure:"BRIDGE_PRIVATE_KEY"`
+		BridgeWalletAddress  string        `mapstructure:"BRIDGE_WALLET_ADDRESS"`
+		ContractAddress      string        `mapstructure:"CONTRACT_ADDRESS"`
+		StartBlock           int64         `mapstructure:"START_BLOCK"`
+		ConfirmationBlocks   int64         `mapstructure:"CONFIRMATION_BLOCKS"`
+		GasLimit             uint64        `mapstructure:"GAS_LIMIT"`
+		GasPriceMultiplier   float64       `mapstructure:"GAS_PRICE_MULTIPLIER"`
+		DepositPollInterval  time.Duration `mapstructure:"DEPOSIT_POLL_INTERVAL"`
+		WithdrawPollInterval time.Duration `mapstructure:"WITHDRAW_POLL_INTERVAL"`
+		ReconcileInterval    time.Duration `mapstructure:"RECONCILE_INTERVAL"`
+		MaxRetries           int           `mapstructure:"MAX_RETRIES"`
+		RetryDelay           time.Duration `mapstructure:"RETRY_DELAY"`
+		OBPConfig            OBPConfig     `mapstructure:"OBP"`
+	}
+
+	// OBPConfig - Open Bank Project configuration
+	OBPConfig struct {
+		Host          string        `mapstructure:"HOST"`
+		Port          string        `mapstructure:"PORT"`
+		AdminUsername string        `mapstructure:"ADMIN_USERNAME"`
+		AdminPassword string        `mapstructure:"ADMIN_PASSWORD"`
+		AdminEmail    string        `mapstructure:"ADMIN_EMAIL"`
+		BankID        string        `mapstructure:"BANK_ID"`
+		AccountID     string        `mapstructure:"ACCOUNT_ID"`
+		Timeout       time.Duration `mapstructure:"TIMEOUT"`
+		RetryAttempts int           `mapstructure:"RETRY_ATTEMPTS"`
+		RetryDelay    time.Duration `mapstructure:"RETRY_DELAY"`
+	}
 )
 
 func (c *Config) binding(v *viper.Viper) error {
@@ -191,12 +225,12 @@ func (c *Config) Validate() error {
 	if c.HTTP.ShutdownTimeout == 0 {
 		return errors.New("http shutdown timeout is required")
 	}
-	
+
 	// Validate Kafka configuration
 	if err := c.validateKafkaConfig(); err != nil {
 		return fmt.Errorf("kafka config validation failed: %w", err)
 	}
-	
+
 	return nil
 }
 
@@ -205,15 +239,15 @@ func (c *Config) validateKafkaConfig() error {
 	if len(c.Kafka.Brokers) == 0 {
 		return errors.New("kafka brokers are required")
 	}
-	
+
 	if c.Kafka.GroupID == "" {
 		return errors.New("kafka group ID is required")
 	}
-	
+
 	// Log Kafka control settings
 	log.Printf("Kafka Control Settings:")
 	log.Printf("  Producer Enabled: %v", c.Kafka.Control.ProducerEnabled)
 	log.Printf("  Consumer Enabled: %v", c.Kafka.Control.ConsumerEnabled)
-	
+
 	return nil
 }

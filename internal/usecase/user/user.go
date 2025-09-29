@@ -60,7 +60,7 @@ func (uc *UseCase) Create(ctx context.Context, user entity.User) (entity.User, e
 }
 
 // GetByID -.
-func (uc *UseCase) GetByID(ctx context.Context, id int64) (entity.User, error) {
+func (uc *UseCase) GetByID(ctx context.Context, id string) (entity.User, error) {
 	user, err := uc.repo.GetByID(ctx, id)
 	if err != nil {
 		return entity.User{}, fmt.Errorf("UserUseCase - GetByID - uc.repo.GetByID: %w", err)
@@ -95,7 +95,7 @@ func (uc *UseCase) Update(ctx context.Context, user entity.User) error {
 }
 
 // Delete -.
-func (uc *UseCase) Delete(ctx context.Context, id int64) error {
+func (uc *UseCase) Delete(ctx context.Context, id string) error {
 	err := uc.repo.Delete(ctx, id)
 	if err != nil {
 		return fmt.Errorf("UserUseCase - Delete - uc.repo.Delete: %w", err)
@@ -116,7 +116,7 @@ func (uc *UseCase) List(ctx context.Context) (entity.UserHistory, error) {
 
 // JWTClaims represents the claims in a JWT token
 type JWTClaims struct {
-	UserID int64  `json:"user_id"`
+	UserID string `json:"user_id"`
 	Email  string `json:"email"`
 	jwt.RegisteredClaims
 }

@@ -26,7 +26,7 @@ PG:
   MAX_CONN_LIFETIME: 30m
   MAX_CONN_IDLE_TIME: 10m
   HEALTH_CHECK_PERIOD: 1m
-  URL: "postgres://godevkit:1@localhost:5433/godevkit?sslmode=disable"
+  URL: "postgres://bridge_user:bridge_password@localhost:5434/bridge_db?sslmode=disable"
 
 REDIS:
   URL: "redis://localhost:6379/0"
@@ -66,3 +66,30 @@ SWAGGER:
 
 JWT:
   SECRET: "123"
+
+BRIDGE:
+  ENABLED: true
+  SEPOLIA_RPC: "${SEPOLIA_RPC}"  # From environment variable
+  BRIDGE_PRIVATE_KEY: "${BRIDGE_PRIVATE_KEY}"  # From environment variable
+  BRIDGE_WALLET_ADDRESS: "${BRIDGE_WALLET_ADDRESS}"  # From environment variable
+  CONTRACT_ADDRESS: ""  # Will be set after deploying smart contract
+  START_BLOCK: 0  # Block to start monitoring from
+  CONFIRMATION_BLOCKS: 3  # Number of blocks to wait for confirmation
+  GAS_LIMIT: 21000  # Gas limit for transactions
+  GAS_PRICE_MULTIPLIER: 1.2  # Multiply gas price by this factor
+  DEPOSIT_POLL_INTERVAL: 10s  # How often to check for new deposits
+  WITHDRAW_POLL_INTERVAL: 15s  # How often to process withdrawal requests
+  RECONCILE_INTERVAL: 5m  # How often to run reconciliation
+  MAX_RETRIES: 3  # Maximum number of retries for failed operations
+  RETRY_DELAY: 30s  # Delay between retries
+  OBP:
+    HOST: "localhost"
+    PORT: "${OBP_PORT}"  # From environment variable
+    ADMIN_USERNAME: "${OBP_SUPER_ADMIN_USERNAME}"  # From environment variable
+    ADMIN_PASSWORD: "${OBP_SUPER_ADMIN_PASSWORD}"  # From environment variable
+    ADMIN_EMAIL: "${OBP_SUPER_ADMIN_EMAIL}"  # From environment variable
+    BANK_ID: "obp-bank-x-gh"  # Default OBP bank ID
+    ACCOUNT_ID: ""  # Will be set after creating account
+    TIMEOUT: 30s
+    RETRY_ATTEMPTS: 3
+    RETRY_DELAY: 5s

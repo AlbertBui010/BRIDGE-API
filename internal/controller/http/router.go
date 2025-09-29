@@ -31,7 +31,7 @@ import (
 // @in header
 // @name Authorization
 // @description Type "Bearer" followed by a space and JWT token.
-func NewRouter(app *gin.Engine, cfg *config.Config, t usecase.Translation, u usecase.User, k usecase.Kafka, r usecase.Redis, n usecase.Nats, v usecase.VietQR, billing usecase.Billing, l logger.Interface, shipperLocation usecase.ShipperLocation, paymentUseCase *payment.PaymentUseCase, billingUseCase *billing.UseCase) {
+func NewRouter(app *gin.Engine, cfg *config.Config, t usecase.Translation, u usecase.User, k usecase.Kafka, r usecase.Redis, n usecase.Nats, v usecase.VietQR, billing usecase.Billing, l logger.Interface, shipperLocation usecase.ShipperLocation, paymentUseCase *payment.PaymentUseCase, billingUseCase *billing.UseCase, bridgeUseCase usecase.BridgeUseCase) {
 	// Middleware
 	app.Use(middleware.Logger(l))
 	// app.Use(middleware.Recovery(l))
@@ -89,5 +89,8 @@ func NewRouter(app *gin.Engine, cfg *config.Config, t usecase.Translation, u use
 
 		// Billing routes
 		v1Controller.RegisterBillingRoutes(apiV1Group)
+
+		// Bridge routes
+		v1.NewBridgeRoutes(apiV1Group, bridgeUseCase, l)
 	}
 }

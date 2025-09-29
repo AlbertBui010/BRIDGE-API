@@ -155,3 +155,9 @@ func NewBillingRoutes(apiV1Group *gin.RouterGroup, billing usecase.Billing, l lo
 	// This function is deprecated - use RegisterBillingRoutes instead
 	// The billing functionality is now handled by BillingController
 }
+
+// NewBridgeRoutes registers Bridge ETH-OBP endpoints
+func NewBridgeRoutes(apiV1Group *gin.RouterGroup, bridgeUseCase usecase.BridgeUseCase, l logger.Interface) {
+	validator := validator.New(validator.WithRequiredStructEnabled())
+	newBridgeRoutes(apiV1Group, bridgeUseCase, validator)
+}

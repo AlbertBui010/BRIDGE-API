@@ -4,7 +4,9 @@ package usecase
 import (
 	"context"
 
+	"github.com/OpenBankingVN/BRIDGE-API/internal/controller/http/v1/response"
 	"github.com/OpenBankingVN/BRIDGE-API/internal/entity"
+	"github.com/OpenBankingVN/BRIDGE-API/internal/repo/persistent/models"
 	"github.com/OpenBankingVN/BRIDGE-API/internal/usecase/billing"
 )
 
@@ -24,11 +26,11 @@ type (
 		// Create creates a new user
 		Create(ctx context.Context, user entity.User) (entity.User, error)
 		// GetByID gets user by ID
-		GetByID(ctx context.Context, id int64) (entity.User, error)
+		GetByID(ctx context.Context, id string) (entity.User, error)
 		// Update updates user
 		Update(ctx context.Context, user entity.User) error
 		// Delete deletes user
-		Delete(ctx context.Context, id int64) error
+		Delete(ctx context.Context, id string) error
 		// List gets all users
 		List(ctx context.Context) (entity.UserHistory, error)
 		// Login authenticates a user and returns a JWT token
@@ -65,5 +67,28 @@ type (
 	ShipperLocation interface {
 		UpdateLocation(ctx context.Context, loc entity.ShipperLocation) error
 		GetLocation(ctx context.Context, shipperID string) (entity.ShipperLocation, error)
+	}
+
+	// BridgeUseCase - Bridge system use case interface
+	BridgeUseCase interface {
+		// Wallet linking operations
+		LinkWallet(ctx context.Context, walletLink models.WalletLinkModel) (entity.WalletLink, error)
+		UnlinkWallet(ctx context.Context, userID string) error
+		GetUserWallet(ctx context.Context, userID string) (entity.WalletLink, error)
+
+		// Transaction history operations
+		GetUserDeposits(ctx context.Context, userID string) ([]entity.DepositTransaction, error)
+		GetUserWithdrawals(ctx context.Context, userID string) ([]entity.WithdrawTransaction, error)
+		GetAllDeposits(ctx context.Context, offset, limit int) ([]entity.DepositTransaction, error)
+		GetAllWithdrawals(ctx context.Context, offset, limit int) ([]entity.WithdrawTransaction, error)
+
+		// Statistics and monitoring
+		GetBridgeStats(ctx context.Context) (*response.BridgeStatsResponse, error)
+		TriggerReconciliation(ctx context.Context) error
+
+		// Core bridge operations (internal)
+		ProcessDeposit(ctx context.Context, txHash string, ethAddress string, amount string, blockNumber int64) error
+		ProcessWithdrawal(ctx context.Context, userID string, amount string) error
+		ReconcileBalances(ctx context.Context) error
 	}
 )

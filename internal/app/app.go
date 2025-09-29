@@ -50,7 +50,7 @@ func Run(cfg *config.Config) {
 	// Redis client
 	redisClient, err := redis.New(cfg.Redis.URL)
 	if err != nil {
-		l.Fatal(fmt.Errorf("app - Run - redis.New: %w", err))
+		// l.Fatal(fmt.Errorf("app - Run - redis.New: %w", err))
 	}
 	defer redisClient.Close()
 
@@ -119,6 +119,13 @@ func Run(cfg *config.Config) {
 	}
 	paymentUseCase := payment.NewPaymentUseCase(paymentRepo, kafkaProducer, l.ZerologPtr())
 
+	// Bridge Use Case
+	walletLinkRepo := persistent.NewWalletLinkRepo(pg)
+	depositRepo := persistent.NewDepositRepo(pg)
+	withdrawRepo := persistent.NewWithdrawRepo(pg)
+	bridgeRepo := persistent.NewBridgeRepo(pg)
+	bridgeUseCase := usecase.NewBridgeUseCase(walletLinkRepo, depositRepo, withdrawRepo, bridgeRepo, persistent.NewUserRepo(pg))
+
 	// Setup context for Kafka operations
 	ctx := context.Background()
 
@@ -173,7 +180,7 @@ func Run(cfg *config.Config) {
 
 	// HTTP Server
 	httpServer := httpserver.New(cfg, httpserver.Port(cfg.HTTP.Port))
-	http.NewRouter(httpServer.App, cfg, translationUseCase, userUseCase, kafkaUseCase, redisUseCase, natsUseCase, vietqrUseCase, billingUseCase, l, shipperLocationUsecase, paymentUseCase, billingUseCase)
+	http.NewRouter(httpServer.App, cfg, translationUseCase, userUseCase, kafkaUseCase, redisUseCase, natsUseCase, vietqrUseCase, billingUseCase, l, shipperLocationUsecase, paymentUseCase, billingUseCase, bridgeUseCase)
 
 	// Start servers
 	// rmqServer.Start()
