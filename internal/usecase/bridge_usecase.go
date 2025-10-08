@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/OpenBankingVN/BRIDGE-API/config"
 	"github.com/OpenBankingVN/BRIDGE-API/internal/controller/http/v1/response"
 	"github.com/OpenBankingVN/BRIDGE-API/internal/entity"
 	"github.com/OpenBankingVN/BRIDGE-API/internal/repo"
 	"github.com/OpenBankingVN/BRIDGE-API/internal/repo/persistent/models"
+	"github.com/OpenBankingVN/BRIDGE-API/pkg/client"
+	"github.com/OpenBankingVN/BRIDGE-API/pkg/utils"
 )
 
 type BridgeUseCaseImpl struct {
@@ -16,6 +19,8 @@ type BridgeUseCaseImpl struct {
 	withdrawRepo   repo.WithdrawRepo
 	bridgeRepo     repo.BridgeRepo
 	userRepo       repo.UserRepo
+	obpClient      client.OBPClient
+	cfg            *config.Config
 }
 
 func NewBridgeUseCase(
@@ -24,6 +29,8 @@ func NewBridgeUseCase(
 	withdrawRepo repo.WithdrawRepo,
 	bridgeRepo repo.BridgeRepo,
 	userRepo repo.UserRepo,
+	obpClient client.OBPClient,
+	cfg *config.Config,
 ) BridgeUseCase {
 	return &BridgeUseCaseImpl{
 		walletLinkRepo: walletLinkRepo,
@@ -31,6 +38,8 @@ func NewBridgeUseCase(
 		withdrawRepo:   withdrawRepo,
 		bridgeRepo:     bridgeRepo,
 		userRepo:       userRepo,
+		obpClient:      obpClient,
+		cfg:            cfg,
 	}
 }
 
@@ -157,25 +166,51 @@ func (b *BridgeUseCaseImpl) ProcessDeposit(ctx context.Context, txHash string, e
 		return fmt.Errorf("user not found for ethereum address %s: %w", ethAddress, err)
 	}
 
-	// TODO: Calculate AmountETH from Wei amount
-	// TODO: Get contract address from config
-	// TODO: Credit amount to OBP account
-	// TODO: Update deposit status
+	// Convert Wei amount to ETH for display
+	amountETH, err := utils.WeiToEth(amount)
+	if err != nil {
+		return fmt.Errorf("failed to convert wei to eth: %w", err)
+	}
 
-	// For now, create basic deposit record
+	// Get contract address from config
+	contractAddress := b.cfg.Bridge.ContractAddress
+	if contractAddress == "" {
+		contractAddress = "0x0000000000000000000000000000000000000000" // Default if not configured
+	}
+
+	// Create deposit record
 	depositModel := models.DepositTransactionModel{
 		UserID:          walletLink.UserID,
 		EthAddress:      ethAddress,
 		TxHash:          txHash,
 		BlockNumber:     blockNumber,
 		Amount:          amount,
-		AmountETH:       "0",                                          // TODO: Convert from Wei
-		ContractAddress: "0x0000000000000000000000000000000000000000", // TODO: From config
+		AmountETH:       amountETH,
+		ContractAddress: contractAddress,
 		Status:          string(entity.DepositStatusPending),
 	}
 
-	_, err = b.depositRepo.Create(ctx, depositModel)
-	return err
+	// Create deposit transaction record
+	deposit, err := b.depositRepo.Create(ctx, depositModel)
+	if err != nil {
+		return fmt.Errorf("failed to create deposit record: %w", err)
+	}
+
+	// Credit amount to OBP account
+	obpResult, err := b.obpClient.CreditAccount(ctx, walletLink.UserID, amountETH, "ETH", fmt.Sprintf("Bridge deposit from tx: %s", txHash))
+	if err != nil {
+		// Update deposit status to failed
+		b.depositRepo.UpdateStatus(ctx, deposit.ID, entity.DepositStatusFailed)
+		return fmt.Errorf("failed to credit OBP account: %w", err)
+	}
+
+	// Update deposit status to processed and add OBP transaction ID
+	err = b.depositRepo.UpdateProcessing(ctx, deposit.ID, obpResult.TransactionID, nil)
+	if err != nil {
+		return fmt.Errorf("failed to update deposit status: %w", err)
+	}
+
+	return nil
 }
 
 // ProcessWithdrawal processes a new withdrawal request
@@ -186,23 +221,52 @@ func (b *BridgeUseCaseImpl) ProcessWithdrawal(ctx context.Context, userID string
 		return fmt.Errorf("user wallet not found: %w", err)
 	}
 
-	// TODO: Generate unique request ID
-	// TODO: Debit amount from OBP account
-	// TODO: Send ETH transaction to user's wallet
-	// TODO: Update withdrawal status
+	// Validate ETH amount and convert to Wei
+	weiAmount, err := utils.EthToWei(amount)
+	if err != nil {
+		return fmt.Errorf("invalid ETH amount: %w", err)
+	}
 
-	// For now, create basic withdrawal record
+	// Generate unique request ID
+	requestID := utils.GenerateWithdrawalRequestID()
+
+	// Create withdrawal record first
 	withdrawModel := models.WithdrawTransactionModel{
 		UserID:     userID,
 		EthAddress: walletLink.EthAddress,
-		RequestID:  fmt.Sprintf("req_%s", userID), // TODO: Generate proper UUID
-		Amount:     amount,
-		AmountETH:  "0", // TODO: Convert from Wei
+		RequestID:  requestID,
+		Amount:     weiAmount,
+		AmountETH:  amount,
 		Status:     string(entity.WithdrawStatusPending),
 	}
 
-	_, err = b.withdrawRepo.Create(ctx, withdrawModel)
-	return err
+	withdrawal, err := b.withdrawRepo.Create(ctx, withdrawModel)
+	if err != nil {
+		return fmt.Errorf("failed to create withdrawal record: %w", err)
+	}
+
+	// Debit amount from OBP account
+	obpResult, err := b.obpClient.DebitAccount(ctx, userID, amount, "ETH", fmt.Sprintf("Bridge withdrawal request: %s", requestID))
+	if err != nil {
+		// Update withdrawal status to failed
+		b.withdrawRepo.UpdateStatus(ctx, withdrawal.ID, entity.WithdrawStatusFailed)
+		return fmt.Errorf("failed to debit OBP account: %w", err)
+	}
+
+	// Update withdrawal with OBP transaction ID
+	err = b.withdrawRepo.UpdateProcessing(ctx, withdrawal.ID, obpResult.TransactionID, nil)
+	if err != nil {
+		return fmt.Errorf("failed to update withdrawal status: %w", err)
+	}
+
+	// TODO: Send ETH transaction to user's wallet (will be implemented with smart contract integration)
+	// For now, mark as processed - actual blockchain transaction will be handled by workers
+	err = b.withdrawRepo.UpdateStatus(ctx, withdrawal.ID, entity.WithdrawStatusProcessed)
+	if err != nil {
+		return fmt.Errorf("failed to update withdrawal status to processed: %w", err)
+	}
+
+	return nil
 }
 
 // ReconcileBalances reconciles ETH and OBP balances
