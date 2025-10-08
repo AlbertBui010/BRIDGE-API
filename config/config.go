@@ -14,19 +14,20 @@ import (
 type (
 	// Config -.
 	Config struct {
-		App     App     `mapstructure:"APP"`
-		HTTP    HTTP    `mapstructure:"HTTP"`
-		Log     Log     `mapstructure:"LOG"`
-		PG      PG      `mapstructure:"PG"`
-		Redis   Redis   `mapstructure:"REDIS"`
-		GRPC    GRPC    `mapstructure:"GRPC"`
-		RMQ     RMQ     `mapstructure:"RMQ"`
-		Kafka   Kafka   `mapstructure:"KAFKA"`
-		NATS    NATS    `mapstructure:"NATS"`
-		Metrics Metrics `mapstructure:"METRICS"`
-		Swagger Swagger `mapstructure:"SWAGGER"`
-		JWT     JWT     `mapstructure:"JWT"`
-		Bridge  Bridge  `mapstructure:"BRIDGE"`
+		App      App      `mapstructure:"APP"`
+		HTTP     HTTP     `mapstructure:"HTTP"`
+		Log      Log      `mapstructure:"LOG"`
+		PG       PG       `mapstructure:"PG"`
+		Redis    Redis    `mapstructure:"REDIS"`
+		GRPC     GRPC     `mapstructure:"GRPC"`
+		RMQ      RMQ      `mapstructure:"RMQ"`
+		Kafka    Kafka    `mapstructure:"KAFKA"`
+		NATS     NATS     `mapstructure:"NATS"`
+		Metrics  Metrics  `mapstructure:"METRICS"`
+		Swagger  Swagger  `mapstructure:"SWAGGER"`
+		JWT      JWT      `mapstructure:"JWT"`
+		Bridge   Bridge   `mapstructure:"BRIDGE"`
+		Ethereum Ethereum `mapstructure:"ETHEREUM"`
 	}
 
 	// App -.
@@ -132,7 +133,7 @@ type (
 		Enable  bool          `mapstructure:"ENABLE"`
 	}
 
-	// Bridge - Ethereum Bridge configuration
+	// Bridge -.
 	Bridge struct {
 		Enabled              bool          `mapstructure:"ENABLED"`
 		SepoliaRPC           string        `mapstructure:"SEPOLIA_RPC"`
@@ -151,7 +152,7 @@ type (
 		OBPConfig            OBPConfig     `mapstructure:"OBP"`
 	}
 
-	// OBPConfig - Open Bank Project configuration
+	// OBPConfig -.
 	OBPConfig struct {
 		Host          string        `mapstructure:"HOST"`
 		Port          string        `mapstructure:"PORT"`
@@ -163,6 +164,12 @@ type (
 		Timeout       time.Duration `mapstructure:"TIMEOUT"`
 		RetryAttempts int           `mapstructure:"RETRY_ATTEMPTS"`
 		RetryDelay    time.Duration `mapstructure:"RETRY_DELAY"`
+	}
+
+	// Ethereum -.
+	Ethereum struct {
+		SepoliaRPCURL string            `mapstructure:"SEPOLIA_RPC_URL"`
+		Contracts     map[string]string `mapstructure:"CONTRACTS"`
 	}
 )
 
