@@ -10,6 +10,8 @@ import (
 	"github.com/OpenBankingVN/BRIDGE-API/internal/repo"
 	"github.com/OpenBankingVN/BRIDGE-API/internal/repo/persistent/models"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/client"
+	"github.com/OpenBankingVN/BRIDGE-API/pkg/ethereum"
+	"github.com/OpenBankingVN/BRIDGE-API/pkg/logger"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/utils"
 )
 
@@ -20,7 +22,9 @@ type BridgeUseCaseImpl struct {
 	bridgeRepo     repo.BridgeRepo
 	userRepo       repo.UserRepo
 	obpClient      client.OBPClient
+	bridgeClient   *ethereum.BridgeClient
 	cfg            *config.Config
+	logger         logger.Interface
 }
 
 func NewBridgeUseCase(
@@ -30,7 +34,9 @@ func NewBridgeUseCase(
 	bridgeRepo repo.BridgeRepo,
 	userRepo repo.UserRepo,
 	obpClient client.OBPClient,
+	bridgeClient *ethereum.BridgeClient,
 	cfg *config.Config,
+	logger logger.Interface,
 ) BridgeUseCase {
 	return &BridgeUseCaseImpl{
 		walletLinkRepo: walletLinkRepo,
@@ -39,7 +45,9 @@ func NewBridgeUseCase(
 		bridgeRepo:     bridgeRepo,
 		userRepo:       userRepo,
 		obpClient:      obpClient,
+		bridgeClient:   bridgeClient,
 		cfg:            cfg,
+		logger:         logger,
 	}
 }
 

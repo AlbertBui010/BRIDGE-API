@@ -22,6 +22,7 @@ import (
 	"github.com/OpenBankingVN/BRIDGE-API/internal/usecase/user"
 	vietqruc "github.com/OpenBankingVN/BRIDGE-API/internal/usecase/vietqr"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/client"
+	"github.com/OpenBankingVN/BRIDGE-API/pkg/ethereum"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/httpserver"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/kafka"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/logger"
@@ -129,7 +130,14 @@ func Run(cfg *config.Config) {
 	// OBP Client (using mock for now)
 	obpClient := client.NewMockOBPClient()
 
-	bridgeUseCase := usecase.NewBridgeUseCase(walletLinkRepo, depositRepo, withdrawRepo, bridgeRepo, persistent.NewUserRepo(pg), obpClient, cfg)
+	// Create Ethereum bridge client
+	bridgeClient, err := ethereum.NewBridgeClient(cfg, l)
+	if err != nil {
+		l.Fatal(fmt.Errorf("app - Run - ethereum.NewBridgeClient: %w", err))
+	}
+	defer bridgeClient.Close()
+
+	bridgeUseCase := usecase.NewBridgeUseCase(walletLinkRepo, depositRepo, withdrawRepo, bridgeRepo, persistent.NewUserRepo(pg), obpClient, bridgeClient, cfg, l)
 
 	// Setup context for Kafka operations
 	ctx := context.Background()
