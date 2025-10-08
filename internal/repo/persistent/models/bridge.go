@@ -209,3 +209,62 @@ func FromBridgeEntity(entity entity.BridgeTransaction) BridgeTransactionModel {
 		CreatedAt:       entity.CreatedAt,
 	}
 }
+
+// ReconciliationReportModel represents the database model for reconciliation reports
+type ReconciliationReportModel struct {
+	ID                int64     `json:"id" gorm:"column:id;primaryKey;autoIncrement"`
+	Timestamp         time.Time `json:"timestamp" gorm:"column:timestamp;not null;default:CURRENT_TIMESTAMP"`
+	TotalETHBalance   string    `json:"total_eth_balance" gorm:"column:total_eth_balance;not null"`
+	TotalOBPBalance   string    `json:"total_obp_balance" gorm:"column:total_obp_balance;not null"`
+	Discrepancy       string    `json:"discrepancy" gorm:"column:discrepancy;not null"`
+	IsReconciled      bool      `json:"is_reconciled" gorm:"column:is_reconciled;not null;default:false"`
+	UserDiscrepancies string    `json:"user_discrepancies" gorm:"column:user_discrepancies;type:jsonb"`
+	Errors            string    `json:"errors" gorm:"column:errors;type:jsonb"`
+	CreatedAt         time.Time `json:"created_at" gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP"`
+}
+
+func (ReconciliationReportModel) TableName() string {
+	return "reconciliation_reports"
+}
+
+// FailedMessageModel represents the database model for failed messages
+type FailedMessageModel struct {
+	ID            string     `json:"id" gorm:"column:id;primaryKey"`
+	Topic         string     `json:"topic" gorm:"column:topic;not null"`
+	Key           []byte     `json:"key" gorm:"column:key"`
+	Value         []byte     `json:"value" gorm:"column:value;not null"`
+	OriginalError string     `json:"original_error" gorm:"column:original_error;not null"`
+	RetryCount    int        `json:"retry_count" gorm:"column:retry_count;not null;default:0"`
+	FirstFailedAt time.Time  `json:"first_failed_at" gorm:"column:first_failed_at;not null;default:CURRENT_TIMESTAMP"`
+	LastRetriedAt *time.Time `json:"last_retried_at" gorm:"column:last_retried_at"`
+	Metadata      string     `json:"metadata" gorm:"column:metadata;type:jsonb"`
+	Status        string     `json:"status" gorm:"column:status;not null;default:failed"`
+	CreatedAt     time.Time  `json:"created_at" gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP"`
+	UpdatedAt     time.Time  `json:"updated_at" gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP"`
+}
+
+func (FailedMessageModel) TableName() string {
+	return "failed_messages"
+}
+
+// BridgeEventModel represents the database model for bridge events audit trail
+type BridgeEventModel struct {
+	ID           int64      `json:"id" gorm:"column:id;primaryKey;autoIncrement"`
+	EventID      string     `json:"event_id" gorm:"column:event_id;uniqueIndex;not null"`
+	EventType    string     `json:"event_type" gorm:"column:event_type;not null"`
+	UserID       *string    `json:"user_id" gorm:"column:user_id"`
+	Data         string     `json:"data" gorm:"column:data;type:jsonb;not null"`
+	Topic        string     `json:"topic" gorm:"column:topic;not null"`
+	PartitionKey *string    `json:"partition_key" gorm:"column:partition_key"`
+	PublishedAt  time.Time  `json:"published_at" gorm:"column:published_at;not null;default:CURRENT_TIMESTAMP"`
+	ProcessedAt  *time.Time `json:"processed_at" gorm:"column:processed_at"`
+	Status       string     `json:"status" gorm:"column:status;not null;default:published"`
+	ErrorMessage *string    `json:"error_message" gorm:"column:error_message"`
+	RetryCount   int        `json:"retry_count" gorm:"column:retry_count;not null;default:0"`
+	CreatedAt    time.Time  `json:"created_at" gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP"`
+	UpdatedAt    time.Time  `json:"updated_at" gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP"`
+}
+
+func (BridgeEventModel) TableName() string {
+	return "bridge_events"
+}

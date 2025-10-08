@@ -23,6 +23,7 @@ type BridgeUseCaseImpl struct {
 	userRepo       repo.UserRepo
 	obpClient      client.OBPClient
 	bridgeClient   *ethereum.BridgeClient
+	eventPublisher *BridgeEventUseCase
 	cfg            *config.Config
 	logger         logger.Interface
 }
@@ -35,6 +36,7 @@ func NewBridgeUseCase(
 	userRepo repo.UserRepo,
 	obpClient client.OBPClient,
 	bridgeClient *ethereum.BridgeClient,
+	eventPublisher *BridgeEventUseCase,
 	cfg *config.Config,
 	logger logger.Interface,
 ) BridgeUseCase {
@@ -46,6 +48,7 @@ func NewBridgeUseCase(
 		userRepo:       userRepo,
 		obpClient:      obpClient,
 		bridgeClient:   bridgeClient,
+		eventPublisher: eventPublisher,
 		cfg:            cfg,
 		logger:         logger,
 	}
@@ -72,7 +75,18 @@ func (b *BridgeUseCaseImpl) LinkWallet(ctx context.Context, walletLink models.Wa
 	}
 
 	// Create new wallet link
-	return b.walletLinkRepo.Create(ctx, walletLink)
+	result, err := b.walletLinkRepo.Create(ctx, walletLink)
+	if err != nil {
+		return entity.WalletLink{}, err
+	}
+
+	// Publish wallet linked event
+	if publishErr := b.eventPublisher.PublishWalletLinked(ctx, result.UserID, result.EthAddress); publishErr != nil {
+		b.logger.Error(fmt.Sprintf("Failed to publish wallet linked event: %v", publishErr))
+		// Don't return error here - the wallet link was successful
+	}
+
+	return result, nil
 }
 
 // UnlinkWallet deactivates user wallet link
@@ -267,12 +281,13 @@ func (b *BridgeUseCaseImpl) ProcessWithdrawal(ctx context.Context, userID string
 		return fmt.Errorf("failed to update withdrawal status: %w", err)
 	}
 
-	// TODO: Send ETH transaction to user's wallet (will be implemented with smart contract integration)
-	// For now, mark as processed - actual blockchain transaction will be handled by workers
-	err = b.withdrawRepo.UpdateStatus(ctx, withdrawal.ID, entity.WithdrawStatusProcessed)
-	if err != nil {
-		return fmt.Errorf("failed to update withdrawal status to processed: %w", err)
+	// Publish withdraw requested event for worker processing
+	if publishErr := b.eventPublisher.PublishWithdrawRequested(ctx, userID, requestID, walletLink.EthAddress, amount); publishErr != nil {
+		b.logger.Error(fmt.Sprintf("Failed to publish withdraw requested event: %v", publishErr))
+		// Don't fail the entire operation - workers can retry later
 	}
+
+	b.logger.Info(fmt.Sprintf("Withdrawal request created and published: userID=%s, requestID=%s, amount=%s ETH", userID, requestID, amount))
 
 	return nil
 }

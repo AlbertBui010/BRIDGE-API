@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/OpenBankingVN/BRIDGE-API/config"
 	"github.com/OpenBankingVN/BRIDGE-API/internal/controller/http"
@@ -21,6 +22,7 @@ import (
 	"github.com/OpenBankingVN/BRIDGE-API/internal/usecase/translation"
 	"github.com/OpenBankingVN/BRIDGE-API/internal/usecase/user"
 	vietqruc "github.com/OpenBankingVN/BRIDGE-API/internal/usecase/vietqr"
+	"github.com/OpenBankingVN/BRIDGE-API/internal/worker"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/client"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/ethereum"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/httpserver"
@@ -29,6 +31,8 @@ import (
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/nats"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/postgres"
 	"github.com/OpenBankingVN/BRIDGE-API/pkg/redis"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/ethclient"
 	// amqprpc "github.com/OpenBankingVN/BRIDGE-API/internal/controller/amqp_rpc"
 )
 
@@ -137,7 +141,54 @@ func Run(cfg *config.Config) {
 	}
 	defer bridgeClient.Close()
 
-	bridgeUseCase := usecase.NewBridgeUseCase(walletLinkRepo, depositRepo, withdrawRepo, bridgeRepo, persistent.NewUserRepo(pg), obpClient, bridgeClient, cfg, l)
+	// Bridge Events Use Case
+	bridgeEventUseCase := usecase.NewBridgeEventUseCase(kafkaRepo, l)
+
+	bridgeUseCase := usecase.NewBridgeUseCase(walletLinkRepo, depositRepo, withdrawRepo, bridgeRepo, persistent.NewUserRepo(pg), obpClient, bridgeClient, bridgeEventUseCase, cfg, l)
+
+	// Bridge Event Listener - connects blockchain to event system
+	ethClient, err := ethclient.Dial(cfg.Bridge.SepoliaRPC)
+	if err != nil {
+		l.Fatal(fmt.Errorf("app - Run - ethclient.Dial: %w", err))
+	}
+	defer ethClient.Close()
+
+	contractAddress := common.HexToAddress(cfg.Bridge.ContractAddress)
+	bridgeEventListener, err := ethereum.NewBridgeEventListener(ethClient, contractAddress, l)
+	if err != nil {
+		l.Fatal(fmt.Errorf("app - Run - ethereum.NewBridgeEventListener: %w", err))
+	}
+
+	// Set up event handlers
+	bridgeEventListener.SetDepositHandler(func(ctx context.Context, event *ethereum.DepositEvent) error {
+		return bridgeEventUseCase.PublishDepositDetected(ctx,
+			event.OBPUserID,
+			event.TxHash.Hex(),
+			event.User.Hex(),
+			event.Amount.String(),
+			int64(event.BlockNumber))
+	})
+
+	bridgeEventListener.SetWithdrawHandler(func(ctx context.Context, event *ethereum.WithdrawEvent) error {
+		return bridgeEventUseCase.PublishWithdrawProcessed(ctx,
+			event.OBPUserID,
+			"blockchain-confirm",
+			event.TxHash.Hex(),
+			int64(event.BlockNumber))
+	})
+
+	// Bridge Worker Manager - Event-driven processing
+	workerManager := worker.NewManager(
+		kafkaRepo,
+		depositRepo,
+		withdrawRepo,
+		walletLinkRepo,
+		bridgeRepo,
+		obpClient,
+		bridgeClient,
+		l,
+		cfg,
+	)
 
 	// Setup context for Kafka operations
 	ctx := context.Background()
@@ -195,6 +246,28 @@ func Run(cfg *config.Config) {
 	httpServer := httpserver.New(cfg, httpserver.Port(cfg.HTTP.Port))
 	http.NewRouter(httpServer.App, cfg, translationUseCase, userUseCase, kafkaUseCase, redisUseCase, natsUseCase, vietqrUseCase, billingUseCase, l, shipperLocationUsecase, paymentUseCase, billingUseCase, bridgeUseCase)
 
+	// Start Bridge Event Listener (blockchain monitoring)
+	go func() {
+		// Get latest block for starting point
+		latestBlock, err := bridgeEventListener.GetLatestBlockNumber(ctx)
+		if err != nil {
+			l.Error(fmt.Errorf("Failed to get latest block: %w", err))
+			return
+		}
+
+		l.Info(fmt.Sprintf("Starting Bridge Event Listener from block %s", latestBlock.String()))
+		if err := bridgeEventListener.ListenForEvents(ctx, latestBlock, 5*time.Second); err != nil {
+			l.Error(fmt.Errorf("Bridge Event Listener error: %w", err))
+		}
+	}()
+
+	// Start Bridge Worker Manager (event-driven processing)
+	if err := workerManager.Start(); err != nil {
+		l.Error(fmt.Errorf("app - Run - workerManager.Start: %w", err))
+	} else {
+		l.Info("Bridge Worker Manager started successfully")
+	}
+
 	// Start servers
 	// rmqServer.Start()
 	// grpcServer.Start()
@@ -218,6 +291,10 @@ func Run(cfg *config.Config) {
 	}
 
 	// Shutdown
+	l.Info("Shutting down Bridge Worker Manager...")
+	workerManager.Stop()
+	l.Info("Bridge Worker Manager stopped")
+
 	err = httpServer.Shutdown()
 	if err != nil {
 		l.Error(fmt.Errorf("app - Run - httpServer.Shutdown: %w", err))

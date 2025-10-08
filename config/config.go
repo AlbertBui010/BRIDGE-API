@@ -89,10 +89,49 @@ type (
 
 	// Kafka -.
 	Kafka struct {
-		Brokers []string `mapstructure:"BROKERS"`
-		GroupID string   `mapstructure:"GROUP_ID"`
-		Topics  Topics   `mapstructure:"TOPICS"`
-		Control Control  `mapstructure:"CONTROL"`
+		Brokers  []string       `mapstructure:"BROKERS"`
+		GroupID  string         `mapstructure:"GROUP_ID"`
+		Producer ProducerConfig `mapstructure:"PRODUCER"`
+		Consumer ConsumerConfig `mapstructure:"CONSUMER"`
+		Topics   Topics         `mapstructure:"TOPICS"`
+		Workers  WorkersConfig  `mapstructure:"WORKERS"`
+		Control  Control        `mapstructure:"CONTROL"`
+	}
+
+	// ProducerConfig -.
+	ProducerConfig struct {
+		Acks            string `mapstructure:"ACKS"`
+		Retries         int    `mapstructure:"RETRIES"`
+		BatchSize       int    `mapstructure:"BATCH_SIZE"`
+		LingerMs        int    `mapstructure:"LINGER_MS"`
+		CompressionType string `mapstructure:"COMPRESSION_TYPE"`
+		MaxMessageBytes int    `mapstructure:"MAX_MESSAGE_BYTES"`
+		Idempotent      bool   `mapstructure:"IDEMPOTENT"`
+	}
+
+	// ConsumerConfig -.
+	ConsumerConfig struct {
+		AutoOffsetReset     string `mapstructure:"AUTO_OFFSET_RESET"`
+		EnableAutoCommit    bool   `mapstructure:"ENABLE_AUTO_COMMIT"`
+		SessionTimeoutMs    int    `mapstructure:"SESSION_TIMEOUT_MS"`
+		HeartbeatIntervalMs int    `mapstructure:"HEARTBEAT_INTERVAL_MS"`
+		MaxPollRecords      int    `mapstructure:"MAX_POLL_RECORDS"`
+		FetchMinBytes       int    `mapstructure:"FETCH_MIN_BYTES"`
+		FetchMaxWaitMs      int    `mapstructure:"FETCH_MAX_WAIT_MS"`
+	}
+
+	// WorkersConfig -.
+	WorkersConfig struct {
+		DepositWorker   WorkerConfig `mapstructure:"DEPOSIT_WORKER"`
+		WithdrawWorker  WorkerConfig `mapstructure:"WITHDRAW_WORKER"`
+		ReconcileWorker WorkerConfig `mapstructure:"RECONCILE_WORKER"`
+	}
+
+	// WorkerConfig -.
+	WorkerConfig struct {
+		Enabled     bool   `mapstructure:"ENABLED"`
+		Concurrency int    `mapstructure:"CONCURRENCY"`
+		GroupID     string `mapstructure:"GROUP_ID"`
 	}
 
 	// Control -.
@@ -103,8 +142,15 @@ type (
 
 	// Topics -.
 	Topics struct {
-		UserEvents        string `mapstructure:"USER_EVENTS"`
-		TranslationEvents string `mapstructure:"TRANSLATION_EVENTS"`
+		UserEvents          string `mapstructure:"USER_EVENTS"`
+		TranslationEvents   string `mapstructure:"TRANSLATION_EVENTS"`
+		BridgeEvents        string `mapstructure:"BRIDGE_EVENTS"`
+		DepositEvents       string `mapstructure:"DEPOSIT_EVENTS"`
+		WithdrawEvents      string `mapstructure:"WITHDRAW_EVENTS"`
+		DepositEventsRetry  string `mapstructure:"DEPOSIT_EVENTS_RETRY"`
+		WithdrawEventsRetry string `mapstructure:"WITHDRAW_EVENTS_RETRY"`
+		BridgeEventsRetry   string `mapstructure:"BRIDGE_EVENTS_RETRY"`
+		DeadLetterQueue     string `mapstructure:"DEAD_LETTER_QUEUE"`
 	}
 
 	// Metrics -.
